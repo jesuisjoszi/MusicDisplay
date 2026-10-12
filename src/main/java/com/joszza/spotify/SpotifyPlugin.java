@@ -56,10 +56,6 @@ public final class SpotifyPlugin extends JavaPlugin {
     @Override
     protected void setup() {
         instance = this;
-        final String modVersion = getManifest().getVersion().toString();
-        new HStats("8c974af6-afb8-4153-810a-683b0cf0e004", modVersion);
-        LOGGER.atInfo().log("MusicDisplay HStats metrics enabled (v%s)", modVersion);
-
         setupConfig = new SpotifySetupConfig(getDataDirectory());
         setupConfig.load();
         SpotifySetupConfig.setInstance(setupConfig);

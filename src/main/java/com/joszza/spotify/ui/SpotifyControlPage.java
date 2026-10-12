@@ -23,7 +23,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/** Settings panel: source, connect, HUD options. Playback lives in {@link SpotifyControlsPage}. */
+/** Settings panel: connect + HUD options. Playback lives in {@link SpotifyControlsPage}. */
 public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyControlPage.PageData> {
     private boolean templateAppended;
 
@@ -57,6 +57,8 @@ public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyCon
         commandBuilder.set("#TrackNotifyCheckLabel.TextSpans", Message.translation("spotify.spotify.ui.panel.trackNotifyCheck"));
         commandBuilder.set("#PositionLabel.TextSpans", Message.translation("spotify.spotify.ui.panel.position"));
         commandBuilder.set("#SizeLabel.TextSpans", Message.translation("spotify.spotify.ui.panel.size"));
+        commandBuilder.set("#ThemeLabel.TextSpans", Message.translation("spotify.spotify.ui.panel.theme"));
+        commandBuilder.set("#StyleLabel.TextSpans", Message.translation("spotify.spotify.ui.panel.style"));
         commandBuilder.set("#PosBottomLeft.TextSpans", Message.translation("spotify.spotify.ui.panel.posBottomLeft"));
         commandBuilder.set("#PosBottomRight.TextSpans", Message.translation("spotify.spotify.ui.panel.posBottomRight"));
         commandBuilder.set("#PosTopLeft.TextSpans", Message.translation("spotify.spotify.ui.panel.posTopLeft"));
@@ -64,6 +66,14 @@ public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyCon
         commandBuilder.set("#SizeSmall.TextSpans", Message.translation("spotify.spotify.ui.panel.sizeSmall"));
         commandBuilder.set("#SizeMedium.TextSpans", Message.translation("spotify.spotify.ui.panel.sizeMedium"));
         commandBuilder.set("#SizeLarge.TextSpans", Message.translation("spotify.spotify.ui.panel.sizeLarge"));
+        commandBuilder.set("#ThemeSpotify.TextSpans", Message.translation("spotify.spotify.ui.panel.themeSpotify"));
+        commandBuilder.set("#ThemeMidnight.TextSpans", Message.translation("spotify.spotify.ui.panel.themeMidnight"));
+        commandBuilder.set("#ThemeNeon.TextSpans", Message.translation("spotify.spotify.ui.panel.themeNeon"));
+        commandBuilder.set("#ThemeEmber.TextSpans", Message.translation("spotify.spotify.ui.panel.themeEmber"));
+        commandBuilder.set("#ThemeFrost.TextSpans", Message.translation("spotify.spotify.ui.panel.themeFrost"));
+        commandBuilder.set("#StyleCard.TextSpans", Message.translation("spotify.spotify.ui.panel.styleCard"));
+        commandBuilder.set("#StylePill.TextSpans", Message.translation("spotify.spotify.ui.panel.stylePill"));
+        commandBuilder.set("#StyleCover.TextSpans", Message.translation("spotify.spotify.ui.panel.styleCover"));
         commandBuilder.set("#ColorsLabel.TextSpans", Message.translation("spotify.spotify.ui.panel.colors"));
         commandBuilder.set("#ColorTrackLabel.TextSpans", Message.translation("spotify.spotify.ui.panel.colorTrack"));
         commandBuilder.set("#ColorArtistLabel.TextSpans", Message.translation("spotify.spotify.ui.panel.colorArtist"));
@@ -83,6 +93,14 @@ public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyCon
         bind(eventBuilder, "SizeSmall", "#SizeSmall");
         bind(eventBuilder, "SizeMedium", "#SizeMedium");
         bind(eventBuilder, "SizeLarge", "#SizeLarge");
+        bind(eventBuilder, "ThemeSpotify", "#ThemeSpotify");
+        bind(eventBuilder, "ThemeMidnight", "#ThemeMidnight");
+        bind(eventBuilder, "ThemeNeon", "#ThemeNeon");
+        bind(eventBuilder, "ThemeEmber", "#ThemeEmber");
+        bind(eventBuilder, "ThemeFrost", "#ThemeFrost");
+        bind(eventBuilder, "StyleCard", "#StyleCard");
+        bind(eventBuilder, "StylePill", "#StylePill");
+        bind(eventBuilder, "StyleCover", "#StyleCover");
         bind(eventBuilder, "ResetColors", "#ResetColorsButton");
         bind(eventBuilder, "OpenControls", "#OpenControlsButton");
         bind(eventBuilder, "Close", "#CloseButton");
@@ -118,6 +136,14 @@ public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyCon
             case "SizeSmall" -> setScale(ref, store, SpotifyHudScale.SMALL);
             case "SizeMedium" -> setScale(ref, store, SpotifyHudScale.MEDIUM);
             case "SizeLarge" -> setScale(ref, store, SpotifyHudScale.LARGE);
+            case "ThemeSpotify" -> setTheme(ref, store, SpotifyHudTheme.SPOTIFY);
+            case "ThemeMidnight" -> setTheme(ref, store, SpotifyHudTheme.MIDNIGHT);
+            case "ThemeNeon" -> setTheme(ref, store, SpotifyHudTheme.NEON);
+            case "ThemeEmber" -> setTheme(ref, store, SpotifyHudTheme.EMBER);
+            case "ThemeFrost" -> setTheme(ref, store, SpotifyHudTheme.FROST);
+            case "StyleCard" -> setStyle(ref, store, SpotifyHudStyle.CARD);
+            case "StylePill" -> setStyle(ref, store, SpotifyHudStyle.PILL);
+            case "StyleCover" -> setStyle(ref, store, SpotifyHudStyle.COVER);
             case "ToggleProgress" -> setProgressVisible(ref, store, data.checked);
             case "ToggleAlbumArt" -> setAlbumArtVisible(ref, store, data.checked);
             case "ToggleTrackNotify" -> setTrackNotify(ref, store, data.checked);
@@ -151,6 +177,7 @@ public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyCon
         }
         UICommandBuilder builder = new UICommandBuilder();
         builder.set("#SetupUrlSection.Visible", true);
+        builder.set("#SetupUrlLabel.TextSpans", Message.translation("spotify.spotify.ui.panel.setupUrlHint"));
         builder.set("#SetupUrlInput.Value", result.url());
         builder.set(
             "#StatusLine.TextSpans",
@@ -191,7 +218,6 @@ public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyCon
             return;
         }
         state.setHudPosition(position);
-        refreshHud(ref, store);
         pushState(ref, store);
     }
 
@@ -205,7 +231,34 @@ public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyCon
             return;
         }
         state.setHudScale(scale);
-        refreshHud(ref, store);
+        pushState(ref, store);
+    }
+
+    private void setTheme(
+        @Nonnull Ref<EntityStore> ref,
+        @Nonnull Store<EntityStore> store,
+        @Nonnull SpotifyHudTheme theme
+    ) {
+        SpotifyPlayerComponent state = store.getComponent(ref, SpotifyPlayerComponent.getComponentType());
+        if (state == null) {
+            return;
+        }
+        state.setHudTheme(theme);
+        // Clear custom hex so the preset colors show immediately.
+        state.setHudTextColors(null, null, null);
+        pushState(ref, store);
+    }
+
+    private void setStyle(
+        @Nonnull Ref<EntityStore> ref,
+        @Nonnull Store<EntityStore> store,
+        @Nonnull SpotifyHudStyle style
+    ) {
+        SpotifyPlayerComponent state = store.getComponent(ref, SpotifyPlayerComponent.getComponentType());
+        if (state == null) {
+            return;
+        }
+        state.setHudStyle(style);
         pushState(ref, store);
     }
 
@@ -219,7 +272,6 @@ public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyCon
             return;
         }
         state.setHudProgressVisible(checked);
-        refreshHud(ref, store);
         pushState(ref, store);
     }
 
@@ -237,7 +289,6 @@ public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyCon
         if (!checked && playerRef != null) {
             SpotifyAlbumArtService.clearPlayer(playerRef.getUuid());
         }
-        refreshHud(ref, store);
         pushState(ref, store);
     }
 
@@ -305,15 +356,12 @@ public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyCon
         pushState(ref, store);
     }
 
-    private static void refreshHud(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store) {
-        // Deferred until the settings page closes — live HUD updates kick the client.
-    }
-
     private void pushState(@Nonnull Ref<EntityStore> ref, @Nonnull Store<EntityStore> store) {
         SpotifyPlayerComponent state = store.getComponent(ref, SpotifyPlayerComponent.getComponentType());
         UICommandBuilder builder = new UICommandBuilder();
         applyState(builder, state);
         sendUpdate(builder, null, false);
+        SpotifyPollingService.refreshPlayerNow(ref, store);
     }
 
     private static void applyState(@Nonnull UICommandBuilder builder, @Nullable SpotifyPlayerComponent state) {
@@ -343,23 +391,35 @@ public final class SpotifyControlPage extends InteractiveCustomUIPage<SpotifyCon
         builder.set("#SizeMedium.Disabled", scale == SpotifyHudScale.MEDIUM);
         builder.set("#SizeLarge.Disabled", scale == SpotifyHudScale.LARGE);
 
+        SpotifyHudTheme theme = state != null ? state.getHudTheme() : SpotifyHudTheme.SPOTIFY;
+        builder.set("#ThemeSpotify.Disabled", theme == SpotifyHudTheme.SPOTIFY);
+        builder.set("#ThemeMidnight.Disabled", theme == SpotifyHudTheme.MIDNIGHT);
+        builder.set("#ThemeNeon.Disabled", theme == SpotifyHudTheme.NEON);
+        builder.set("#ThemeEmber.Disabled", theme == SpotifyHudTheme.EMBER);
+        builder.set("#ThemeFrost.Disabled", theme == SpotifyHudTheme.FROST);
+
+        SpotifyHudStyle style = state != null ? state.getHudStyle() : SpotifyHudStyle.CARD;
+        builder.set("#StyleCard.Disabled", style == SpotifyHudStyle.CARD);
+        builder.set("#StylePill.Disabled", style == SpotifyHudStyle.PILL);
+        builder.set("#StyleCover.Disabled", style == SpotifyHudStyle.COVER);
+
         builder.set(
             "#ColorTrackInput.Value",
             state != null && state.getHudTrackColor() != null
                 ? state.getHudTrackColor()
-                : SpotifyHudColors.DEFAULT_TRACK
+                : theme.getTrackColor()
         );
         builder.set(
             "#ColorArtistInput.Value",
             state != null && state.getHudArtistColor() != null
                 ? state.getHudArtistColor()
-                : SpotifyHudColors.DEFAULT_ARTIST
+                : theme.getArtistColor()
         );
         builder.set(
             "#ColorTimeInput.Value",
             state != null && state.getHudTimeColor() != null
                 ? state.getHudTimeColor()
-                : SpotifyHudColors.DEFAULT_TIME
+                : theme.getTimeColor()
         );
     }
 

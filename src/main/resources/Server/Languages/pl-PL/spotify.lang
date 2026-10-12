@@ -1,4 +1,4 @@
-﻿spotify.ui.panel.title=Music Display
+spotify.ui.panel.title=Music Display
 spotify.ui.panel.connected=Spotify polaczony
 spotify.ui.panel.notConnected=Spotify niepolaczony
 spotify.ui.panel.windowsReady=Windows media gotowe
@@ -18,6 +18,16 @@ spotify.ui.panel.size=Rozmiar
 spotify.ui.panel.sizeSmall=S
 spotify.ui.panel.sizeMedium=M
 spotify.ui.panel.sizeLarge=L
+spotify.ui.panel.theme=Motyw
+spotify.ui.panel.themeSpotify=Spotify
+spotify.ui.panel.themeMidnight=Midnight
+spotify.ui.panel.themeNeon=Neon
+spotify.ui.panel.themeEmber=Ember
+spotify.ui.panel.themeFrost=Frost
+spotify.ui.panel.style=Uklad
+spotify.ui.panel.styleCard=Karta
+spotify.ui.panel.stylePill=Pasek
+spotify.ui.panel.styleCover=Okladka
 spotify.ui.panel.posBottomLeft=DL
 spotify.ui.panel.posBottomRight=DP
 spotify.ui.panel.posTopLeft=GL
@@ -32,8 +42,22 @@ spotify.ui.panel.applyColors=Zastosuj
 spotify.ui.panel.resetColors=Reset
 spotify.ui.panel.colorsInvalid=Zly hex (uzyj #RRGGBB).
 
+spotify.ui.setup.saved=Spotify polaczony. HUD wlaczony.
+
 spotify.oauth.copiedToClipboard=Adres skopiowany. Wklej w przegladarce (Ctrl+V).
 spotify.oauth.copyFailed=Schowek nie zadzialal. Zaznacz adres (Ctrl+A / Ctrl+C).
+spotify.oauth.serverFailed=Nie udalo sie uruchomic serwera setup na porcie {port}.
+spotify.oauth.remoteAuthHint=Dedyk: otworz port HTTP setup (albo Nitrado:WebServer). Redirect Spotify zostaje http://127.0.0.1:8888/callback — na tym samym PC callback konczy logowanie.
+spotify.oauth.nitradoHint=Wykryto Nitrado:WebServer — link Connect idzie ich sciezka. Ustaw admin host/port na adres weba Nitrado.
+spotify.oauth.lanHint=URL LAN (port musi byc otwarty). Lokalny URL tez na liscie.
+spotify.oauth.credentialsRequired=Wpisz Client ID i Client Secret na stronie setup w przegladarce.
+spotify.oauth.authorizeHint=Zatwierdz Spotify w przegladarce. Na tym samym PC callback konczy sie automatycznie.
+spotify.oauth.dashboardHint=W Spotify Dashboard Redirect URI musi byc dokladnie: {redirect}
+spotify.oauth.codeMissing=Brak kodu auth. Wklej wartosc code= z paska adresu.
+spotify.oauth.sessionMissing=Brak aktywnej sesji. Najpierw kliknij Polacz Spotify.
+spotify.oauth.tokenExchangeFailed=Wymiana tokenu Spotify nieudana. Sprobuj Connect Spotify ponownie.
+spotify.oauth.tokenError=Blad Spotify: {error}
+spotify.oauth.freshCodeHint=Kod jest jednorazowy. Zrob Connect Spotify ponownie i zatwierdz swieze logowanie.
 
 spotify.hud.notConfigured=Uzyj /musicdisplay aby polaczyc
 
@@ -50,7 +74,27 @@ spotify.controls.volume=Glosnosc
 spotify.controls.close=Zamknij
 
 spotify.command.desc=Music Display — ustawienia i odtwarzanie (/musicdisplay lub /msd)
+spotify.command.auth.desc=Zakoncz laczenie Spotify kodem auth
+spotify.command.auth.code.desc=Kod auth albo pelny URL z przegladarki
+spotify.command.admin.desc=Konfiguracja hosta/portu Connect Spotify (admin)
+spotify.command.admin.host.desc=Ustaw host w linkach Connect Spotify
+spotify.command.admin.host.arg=IP lub hostname
+spotify.command.admin.port.desc=Ustaw port HTTP setup i zrestartuj serwer
+spotify.command.admin.port.arg=Port 1-65535
+spotify.command.admin.reset.desc=Reset host/port do 127.0.0.1:8888
+spotify.command.admin.status=Setup host={host} port={port} | przyklad={url} | redirect Spotify (staly)={redirect}
+spotify.command.admin.remoteNote=Gracze musza otworzyc ten host/port, potem dokoncza przez /musicdisplay auth (callback zostaje 127.0.0.1).
+spotify.command.admin.hostSet=Host setup ustawiony na {host}.
+spotify.command.admin.hostInvalid=Nieprawidlowy host.
+spotify.command.admin.portSet=Port setup ustawiony na {port}; serwer zrestartowany.
+spotify.command.admin.portInvalid=Port musi byc 1-65535.
+spotify.command.admin.resetDone=Host/port setup zresetowany do 127.0.0.1:8888.
 spotify.command.enabled=HUD wlaczony.
 spotify.command.disabled=HUD wylaczony.
 spotify.command.noAuth=Spotify niepolaczony. Uzyj /musicdisplay.
+spotify.command.noDevice=Brak aktywnego odtwarzacza Spotify.
+spotify.command.forbidden=Spotify zwrocil 403. W Developer Dashboard dodaj konto w User Management (Development Mode), potem polacz ponownie przez /musicdisplay.
+spotify.command.missingScope=Brak uprawnien odtwarzania. Polacz ponownie przez /musicdisplay i zaakceptuj wszystkie uprawnienia.
+spotify.command.premiumRequired=Sterowanie wymaga Spotify Premium.
+spotify.command.apiError=Komenda odtwarzania nieudana.
 spotify.command.closeOtherUi=Najpierw zamknij aktualne UI.

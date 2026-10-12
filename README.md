@@ -1,73 +1,62 @@
 # MusicDisplay
 
-A Hytale server mod that shows your live Spotify track on a customizable in-game HUD overlay, with playback controls via `/spotify`.
+A Hytale server mod that shows your live Spotify track on a customizable in-game HUD overlay.
 
-![Hytale](https://img.shields.io/badge/Hytale-%3E%3D0.5.0--pre.0-blue)
-![Java](https://img.shields.io/badge/Java-25-orange)
-![License](https://img.shields.io/badge/License-MIT-green)
+## Setup
 
-## Features
-
-- **Now-playing HUD** — track, artist, elapsed/total time, optional progress bar
-- **Customizable layout** — corner, size, offsets, hex text colors
-- **In-game settings** — `/spotify` opens connect + HUD options
-- **Playback controls** — `/spotify controls` or chat commands (`play`, `pause`, `next`, …)
-- **Per-player OAuth** — each player connects their own Spotify account
-- **Languages** — English, Polish, German, French, Spanish
-
-## Requirements
-
-- Hytale server `>=0.5.0-pre.0 <0.6.0`
-- JDK **25** (for building)
-- Spotify account (Premium required for skip/play/pause commands)
-- Port **8888** free on the player's PC during first-time setup
-
-## Installation
-
-1. Download `MusicDisplay-x.x.x.jar` from [Releases](https://github.com/jesuisjoszi/MusicDisplay/releases) or build locally.
-2. Copy the JAR into your mods folder:
-   ```
-   %AppData%\Roaming\Hytale\UserData\Mods\
-   ```
-3. Restart the server and run `/spotify` in-game.
-
-## First-time Spotify setup
-
-1. Run `/spotify` and click **Setup Spotify** — the setup URL is copied to your clipboard.
-2. Paste it in your browser with **Ctrl+V**.
-3. In the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), add this Redirect URI:
+1. Put `MusicDisplay-0.1.8.jar` in your Mods folder and restart.
+2. In [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) set Redirect URI to exactly:
    ```
    http://127.0.0.1:8888/callback
    ```
-4. Paste your **Client ID** and **Client Secret** into the browser setup page.
-5. Approve all Spotify permissions and return to the game.
+3. In-game: `/musicdisplay` → **Connect Spotify**.
+4. Open the setup URL in a browser, enter Client ID + Secret, approve Spotify.
+
+Same-PC / localhost: after approve, login finishes automatically via the local setup server on port `8888`.
+
+### Dedicated server
+
+Players need a reachable setup HTTP port (or optional `Nitrado:WebServer`):
+
+```
+/musicdisplay admin host <public-ip-or-hostname>
+/musicdisplay admin port <web-port>
+```
+
+Without an open setup port, Connect Spotify will not work for remote players.
+
+### Spotify HTTP 403
+
+If the HUD shows `Spotify 403` / playback is denied:
+
+1. Open your app in [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
+2. While the app is in **Development Mode**, add your Spotify account under **User Management**.
+3. Reconnect in-game via `/musicdisplay` → Connect Spotify (accept all scopes).
+4. Playback controls need **Spotify Premium**.
 
 ## Commands
 
 | Command | Description |
 |---------|-------------|
-| `/spotify` | Settings panel (connect + HUD layout) |
-| `/spotify controls` | Playback UI (prev / play / pause / next) |
-| `/spotify play` | Resume playback |
-| `/spotify pause` | Pause playback |
-| `/spotify next` / `skip` | Next track |
-| `/spotify prev` / `previous` | Previous track |
-| `/spotify toggle` | Show or hide HUD |
-| `/spotify hide` / `off` | Hide HUD |
+| `/musicdisplay` | Settings |
+| `/musicdisplay auth <code>` | Finish connect if the browser callback failed (short `code=` only) |
+| `/musicdisplay admin` | Show setup host/port (admin) |
+| `/musicdisplay admin host <host>` | Set Connect Spotify URL host |
+| `/musicdisplay admin port <port>` | Set bind port + restart setup server |
+| `/musicdisplay admin reset` | Reset to 127.0.0.1:8888 |
+| `/musicdisplay controls` | Playback UI |
+| `/musicdisplay play` / `pause` / `next` / `prev` | Playback |
+| `/musicdisplay toggle` / `hide` | HUD |
 
-Commands work for all players — no OP required.
+Alias: `/msd`. Admin needs `hytale:Admin` / `musicdisplay.admin`.
 
-## Build from source
+## Build
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-25.0.3.9-hotspot"
 .\gradlew.bat jar
 ```
 
-Output: `build/libs/MusicDisplay-0.1.0.jar`
-
-
-
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT

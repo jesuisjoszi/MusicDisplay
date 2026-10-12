@@ -13,17 +13,17 @@ public final class SpotifyHudColors {
 
     @Nonnull
     public static String track(@Nonnull SpotifyPlayerComponent state) {
-        return resolve(state.getHudTrackColor(), DEFAULT_TRACK);
+        return resolve(state.getHudTrackColor(), state.getHudTheme().getTrackColor());
     }
 
     @Nonnull
     public static String artist(@Nonnull SpotifyPlayerComponent state) {
-        return resolve(state.getHudArtistColor(), DEFAULT_ARTIST);
+        return resolve(state.getHudArtistColor(), state.getHudTheme().getArtistColor());
     }
 
     @Nonnull
     public static String time(@Nonnull SpotifyPlayerComponent state) {
-        return resolve(state.getHudTimeColor(), DEFAULT_TIME);
+        return resolve(state.getHudTimeColor(), state.getHudTheme().getTimeColor());
     }
 
     @Nonnull

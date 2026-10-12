@@ -1,8 +1,13 @@
-﻿spotify.ui.panel.title=Spotify
+spotify.ui.panel.title=Spotify
 spotify.ui.panel.connected=Status: Verbunden
 spotify.ui.panel.notConnected=Status: Nicht verbunden
 spotify.ui.panel.hint=Konto verbinden, HUD anpassen oder /musicdisplay controls fĂĽr Wiedergabe nutzen.
-spotify.ui.panel.setup=Spotify einrichten
+spotify.ui.panel.setup=Spotify-Login oeffnen
+spotify.ui.panel.clientId=Client ID
+spotify.ui.panel.clientSecret=Client Secret
+spotify.ui.panel.loginUrlHint=Diese Login-URL im Browser einfuegen:
+spotify.ui.panel.authCode=Auth-Code (aus der Browser-Adresszeile)
+spotify.ui.panel.finishAuth=Verbindung abschliessen
 spotify.ui.panel.setupUrlHint=Einrichtungs-URL (Strg+A, Strg+C falls Zwischenablage fehlschlägt):
 spotify.ui.panel.hudSettings=HUD-Einstellungen
 spotify.ui.panel.hudOn=Overlay: sichtbar
@@ -10,7 +15,17 @@ spotify.ui.panel.hudOff=Overlay: ausgeblendet
 spotify.ui.panel.toggleHudOn=HUD anzeigen
 spotify.ui.panel.toggleHudOff=HUD ausblenden
 spotify.ui.panel.position=Bildschirmposition
-spotify.ui.panel.size=HUD-GrĂ¶Ăźe
+spotify.ui.panel.theme=Theme
+spotify.ui.panel.themeSpotify=Spotify
+spotify.ui.panel.themeMidnight=Midnight
+spotify.ui.panel.themeNeon=Neon
+spotify.ui.panel.themeEmber=Ember
+spotify.ui.panel.themeFrost=Frost
+spotify.ui.panel.style=Layout
+spotify.ui.panel.styleCard=Card
+spotify.ui.panel.stylePill=Pill
+spotify.ui.panel.styleCover=Cover
+spotify.ui.panel.size=HUD-Groesse
 spotify.ui.panel.sizeSmall=Klein
 spotify.ui.panel.sizeSmallSelected=â–¸ Klein
 spotify.ui.panel.sizeMedium=Mittel
@@ -37,9 +52,31 @@ spotify.ui.panel.close=SchlieĂźen
 
 spotify.ui.setup.saved=Spotify verbunden! HUD aktiviert. Bei Steuerungsproblemen erneut verbinden.
 
+spotify.oauth.loginUrlCopied=Login-URL kopiert. Im Browser einfuegen, Spotify bestaetigen, dann Code unten einfuegen.
+spotify.oauth.loginUrlCopyFailed=Zwischenablage fehlgeschlagen. Login-URL unten markieren (Strg+A / Strg+C).
+spotify.oauth.credentialsRequired=Zuerst Client ID und Client Secret eingeben.
+spotify.oauth.authorizeHint=Login-URL oeffnen, Spotify bestaetigen, dann code=… im Panel oder /musicdisplay auth einfuegen.
+spotify.oauth.codeMissing=Kein Auth-Code gefunden.
+spotify.oauth.sessionMissing=Keine aktive Sitzung. Zuerst Spotify-Login oeffnen.
+spotify.oauth.tokenExchangeFailed=Token-Austausch fehlgeschlagen. Neuen Code versuchen.
+spotify.oauth.tokenError=Spotify-Fehler: {error}
 spotify.oauth.copiedToClipboard=Einrichtungs-URL in die Zwischenablage kopiert. Mit Strg+V im Browser einfügen.
 spotify.oauth.copyFailed=Kopieren in die Zwischenablage fehlgeschlagen. URL unten mit Strg+A markieren, Strg+C kopieren und im Browser einfügen.
-spotify.oauth.serverFailed=Lokaler Einrichtungsserver auf Port 8888 konnte nicht gestartet werden.
+spotify.oauth.serverFailed=Lokaler Einrichtungsserver auf Port {port} konnte nicht gestartet werden.
+spotify.oauth.remoteAuthHint=Remote-Host: nach Spotify-Freigabe code= aus der Adresszeile kopieren und /musicdisplay auth <code> ausführen.
+spotify.command.admin.desc=Connect-Spotify Setup-Host/Port konfigurieren (Admin)
+spotify.command.admin.host.desc=Setup-URL-Host setzen
+spotify.command.admin.host.arg=IP oder Hostname
+spotify.command.admin.port.desc=HTTP-Port setzen und Setup-Server neu starten
+spotify.command.admin.port.arg=Port 1-65535
+spotify.command.admin.reset.desc=Host/Port auf 127.0.0.1:8888 zurücksetzen
+spotify.command.admin.status=Setup host={host} port={port} | Beispiel={url} | Spotify-Redirect (fest)={redirect}
+spotify.command.admin.remoteNote=Spieler müssen Host/Port öffnen und mit /musicdisplay auth beenden (Callback bleibt 127.0.0.1).
+spotify.command.admin.hostSet=Setup-Host: {host}.
+spotify.command.admin.hostInvalid=Ungültiger Host.
+spotify.command.admin.portSet=Setup-Port: {port}; Server neu gestartet.
+spotify.command.admin.portInvalid=Port muss 1-65535 sein.
+spotify.command.admin.resetDone=Host/Port auf 127.0.0.1:8888 zurückgesetzt.
 
 spotify.hud.idle=Nichts wird abgespielt
 spotify.hud.artist=von {artist}

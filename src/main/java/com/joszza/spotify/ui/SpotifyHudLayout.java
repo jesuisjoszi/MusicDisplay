@@ -7,7 +7,7 @@ import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
 import javax.annotation.Nonnull;
 
 /**
- * Keeps HUD geometry paired across S/M/L: cover, titles and full-width progress stay inside the panel.
+ * Keeps HUD geometry paired across S/M/L and layout styles (Card / Pill / Cover).
  */
 public final class SpotifyHudLayout {
     public static final int DEFAULT_OFFSET = 24;
@@ -21,24 +21,46 @@ public final class SpotifyHudLayout {
     public static void applyAppearance(@Nonnull UICommandBuilder builder, @Nonnull SpotifyPlayerComponent state) {
         applyRootAnchor(builder, state);
         SpotifyHudScale scale = state.getHudScale();
+        SpotifyHudStyle style = state.getHudStyle();
         boolean albumOn = state.isHudAlbumArtVisible();
-        int rowHeight = albumOn ? scale.getCoverSize() : scale.getTextOnlyRowHeight();
-        int gap = scale.getCoverGap();
+        boolean showArtist = style != SpotifyHudStyle.PILL && style != SpotifyHudStyle.COVER;
+
+        int coverSize = coverSize(scale, style, albumOn);
+        int gap = style == SpotifyHudStyle.PILL ? Math.max(6, scale.getCoverGap() - 2) : scale.getCoverGap();
+        int trackRow = style == SpotifyHudStyle.PILL
+            ? scale.getTrackRowHeight() + 4
+            : scale.getTrackRowHeight();
+        int artistRow = showArtist ? scale.getArtistRowHeight() : 0;
+        int rowHeight = albumOn
+            ? Math.max(coverSize, trackRow + artistRow + 2)
+            : trackRow + artistRow + 2;
+        int progressH = style == SpotifyHudStyle.PILL
+            ? Math.max(2, scale.getProgressHeight() - 1)
+            : scale.getProgressHeight();
+        int progressSection = style == SpotifyHudStyle.PILL
+            ? Math.max(14, scale.getProgressSectionHeight() - 2)
+            : scale.getProgressSectionHeight();
+        int trackFont = style == SpotifyHudStyle.COVER
+            ? scale.getTrackFontSize() + 1
+            : scale.getTrackFontSize();
 
         builder.setObject("#MainRow.Anchor", heightBottom(rowHeight, scale.getMainRowBottomGap()));
         builder.set("#AlbumArtBox.Visible", albumOn);
         if (albumOn) {
-            builder.setObject("#AlbumArtBox.Anchor", box(scale.getCoverSize(), scale.getCoverSize(), gap));
-            builder.setObject("#AlbumArt.Anchor", size(scale.getCoverSize(), scale.getCoverSize()));
+            builder.setObject("#AlbumArtBox.Anchor", box(coverSize, coverSize, gap));
+            builder.setObject("#AlbumArt.Anchor", size(coverSize, coverSize));
         }
         builder.setObject("#TextColumn.Anchor", heightOnly(rowHeight));
-        builder.setObject("#TrackLine.Anchor", heightBottom(scale.getTrackRowHeight(), 2));
-        builder.setObject("#ArtistLine.Anchor", heightOnly(scale.getArtistRowHeight()));
-        builder.setObject("#ProgressSection.Anchor", heightOnly(scale.getProgressSectionHeight()));
+        builder.setObject("#TrackLine.Anchor", heightBottom(trackRow, showArtist ? 2 : 0));
+        builder.set("#ArtistLine.Visible", showArtist);
+        if (showArtist) {
+            builder.setObject("#ArtistLine.Anchor", heightOnly(artistRow));
+        }
+        builder.setObject("#ProgressSection.Anchor", heightOnly(progressSection));
         builder.setObject("#TimeBadge.Anchor", heightBottom(Math.max(10, scale.getTimeFontSize() + 2), 2));
-        builder.setObject("#TrackProgressBar.Anchor", progressAnchor(scale.getProgressHeight()));
+        builder.setObject("#TrackProgressBar.Anchor", progressAnchor(progressH));
 
-        builder.set("#TrackLine.Style.FontSize", scale.getTrackFontSize());
+        builder.set("#TrackLine.Style.FontSize", trackFont);
         builder.set("#ArtistLine.Style.FontSize", scale.getArtistFontSize());
         builder.set("#TimeBadge.Style.FontSize", scale.getTimeFontSize());
         builder.set("#TrackLine.Style.TextColor", SpotifyHudColors.track(state));
@@ -50,6 +72,26 @@ public final class SpotifyHudLayout {
         builder.set("#TrackLine.Style.Wrap", false);
         builder.set("#ArtistLine.Style.Wrap", false);
         builder.set("#ProgressSection.Visible", state.isHudProgressVisible());
+    }
+
+    private static int coverSize(@Nonnull SpotifyHudScale scale, @Nonnull SpotifyHudStyle style, boolean albumOn) {
+        if (!albumOn) {
+            return 0;
+        }
+        return switch (style) {
+            case PILL -> Math.max(28, (int) (scale.getCoverSize() * 0.72));
+            case COVER -> Math.max(scale.getCoverSize() + 12, (int) (scale.getCoverSize() * 1.35));
+            case CARD -> scale.getCoverSize();
+        };
+    }
+
+    public static int panelWidth(@Nonnull SpotifyPlayerComponent state) {
+        SpotifyHudScale scale = state.getHudScale();
+        return switch (state.getHudStyle()) {
+            case PILL -> Math.max(200, scale.getPanelWidth() - 40);
+            case COVER -> scale.getPanelWidth() + 24;
+            case CARD -> scale.getPanelWidth();
+        };
     }
 
     @Nonnull
@@ -100,7 +142,7 @@ public final class SpotifyHudLayout {
         int offsetY = clampOffset(state.getHudOffsetY());
 
         Anchor anchor = new Anchor();
-        anchor.setWidth(Value.of(state.getHudScale().getPanelWidth()));
+        anchor.setWidth(Value.of(panelWidth(state)));
         switch (position) {
             case BOTTOM_RIGHT -> {
                 anchor.setBottom(Value.of(offsetY));

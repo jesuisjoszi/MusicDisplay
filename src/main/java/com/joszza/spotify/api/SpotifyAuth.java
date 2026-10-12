@@ -31,19 +31,32 @@ public final class SpotifyAuth {
         String response = SpotifyHttpClient.postForm(
             "https://accounts.spotify.com/api/token",
             Map.of("Authorization", SpotifyHttpClient.basicAuth(clientId, clientSecret)),
-            form
+            form,
+            true
         );
         if (response == null || response.isBlank()) {
             return null;
         }
 
         JsonObject json = JsonParser.parseString(response).getAsJsonObject();
+        if (json.has("error")) {
+            return null;
+        }
         if (!json.has("access_token")) {
             return null;
         }
         String accessToken = json.get("access_token").getAsString();
         long expiresInSec = json.has("expires_in") ? json.get("expires_in").getAsLong() : 3600L;
         state.setAccessToken(accessToken, now + expiresInSec * 1000L);
+        if (json.has("scope") && !json.get("scope").isJsonNull()) {
+            state.setGrantedScopes(json.get("scope").getAsString());
+        }
+        if (json.has("refresh_token") && !json.get("refresh_token").isJsonNull()) {
+            String rotated = json.get("refresh_token").getAsString();
+            if (rotated != null && !rotated.isBlank()) {
+                state.updateRefreshToken(rotated);
+            }
+        }
         return accessToken;
     }
 }

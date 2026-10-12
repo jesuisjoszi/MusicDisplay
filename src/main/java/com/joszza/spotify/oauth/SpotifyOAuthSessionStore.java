@@ -42,6 +42,16 @@ public final class SpotifyOAuthSessionStore {
         return session;
     }
 
+    @Nullable
+    public SpotifyOAuthSession getByPlayer(@Nonnull UUID playerUuid) {
+        purgeExpired();
+        String sessionId = sessionIdByPlayer.get(playerUuid);
+        if (sessionId == null) {
+            return null;
+        }
+        return get(sessionId);
+    }
+
     public void remove(@Nonnull String sessionId) {
         SpotifyOAuthSession session = bySessionId.remove(sessionId);
         if (session != null) {

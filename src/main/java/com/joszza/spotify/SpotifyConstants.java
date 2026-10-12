@@ -4,6 +4,8 @@ public final class SpotifyConstants {
     public static final String HUD_KEY = "MusicDisplay";
     public static final String COMMAND_ROOT = "musicdisplay";
     public static final String COMMAND_ALIAS_SHORT = "msd";
+    public static final String PERMISSION_ADMIN = "musicdisplay.admin";
+    public static final String CONFIG_FILE = "config.json";
 
     /** Must match Spotify Dashboard Redirect URI exactly (localhost ≠ 127.0.0.1). */
     public static final String SETUP_HOST = "127.0.0.1";

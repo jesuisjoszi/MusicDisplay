@@ -1,6 +1,5 @@
 package com.joszza.spotify.oauth;
 
-import com.joszza.spotify.SpotifyConstants;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -37,13 +36,13 @@ public final class SpotifySetupWebI18n {
             "Go to <strong>Settings</strong> → <strong>Redirect URIs</strong>.",
             "Delete any <code>localhost</code> entries — Spotify no longer accepts them as secure.",
             "Add this Redirect URI exactly, then click <strong>Save</strong>:",
-            "If you still get redirect errors, also add <code>http://127.0.0.1/callback</code> and Save again.",
+            "If you still get redirect errors, also add <code>http://127.0.0.1:8888/callback</code> exactly (with port) and Save again.",
             "Step 2 — Enter credentials",
             "Paste your Client ID and Client Secret from the same Spotify app.",
             "Client ID",
             "Client Secret",
             "Connect Spotify Account",
-            "redirect_uri errors usually mean the URI above is missing in the dashboard, you did not click Save, or the Client ID belongs to a different app.",
+            "If the browser shows an error after Spotify login (LAN/friend): copy the <code>code=</code> value from the address bar and run <code>/musicdisplay auth CODE</code> in-game. Same-PC setups finish automatically.",
             "Language"
         ));
         register("pl", "Polski", pack(
@@ -66,13 +65,13 @@ public final class SpotifySetupWebI18n {
             "Przejdź do <strong>Settings</strong> → <strong>Redirect URIs</strong>.",
             "Usuń wpisy z <code>localhost</code> — Spotify nie uznaje ich za bezpieczne.",
             "Dodaj dokładnie ten Redirect URI i kliknij <strong>Save</strong>:",
-            "Jeśli nadal masz błąd redirect_uri, dodaj też <code>http://127.0.0.1/callback</code> i zapisz ponownie.",
+            "Jeśli nadal masz błąd redirect_uri, dodaj dokładnie <code>http://127.0.0.1:8888/callback</code> (z portem) i zapisz ponownie.",
             "Krok 2 — Wprowadź dane",
             "Wklej Client ID i Client Secret z tej samej aplikacji Spotify.",
             "Client ID",
             "Client Secret",
             "Połącz konto Spotify",
-            "Błędy redirect_uri zwykle oznaczają brak URI w dashboardzie, brak kliknięcia Save lub Client ID z innej aplikacji.",
+            "Po logowaniu Spotify, jeśli strona się wywali (LAN/kolega): skopiuj <code>code=</code> z paska adresu i wpisz w grze <code>/musicdisplay auth KOD</code>. Na tym samym PC łączy się samo.",
             "Język"
         ));
         register("de", "Deutsch", pack(
@@ -200,9 +199,7 @@ public final class SpotifySetupWebI18n {
             String cls = code.equals(currentLang) ? "lang-btn active" : "lang-btn";
             sb.append("<a class=\"")
                 .append(cls)
-                .append("\" href=\"")
-                .append(SpotifyConstants.SETUP_PATH)
-                .append("?session=")
+                .append("\" href=\"setup?session=")
                 .append(urlEscape(sessionId))
                 .append("&lang=")
                 .append(code)

@@ -1,15 +1,18 @@
-﻿plugins {
+plugins {
     id("hytale-mod") version "0.+"
 }
 
 group = "com.joszza"
-version = "0.1.4"
+version = "0.1.8"
 val javaVersion = 25
 
 repositories {
     mavenCentral()
     maven("https://maven.hytale-modding.info/releases") {
         name = "HytaleModdingReleases"
+    }
+    maven("https://maven.hytalemodding.dev/releases") {
+        name = "HytaleModdingDev"
     }
 }
 
@@ -24,6 +27,8 @@ dependencies {
     modEmbed(gson)
     compileOnly("org.jetbrains:annotations:26.0.2-1")
     compileOnly("org.jspecify:jspecify:1.0.0")
+    // Optional soft-dep: present on Nitrado hosts / when WebServer plugin is installed.
+    compileOnly("net.nitrado.hytale.plugins:nitrado-webserver:1.1.4")
 }
 
 tasks.named<Jar>("jar") {

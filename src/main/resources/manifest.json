@@ -10,9 +10,11 @@
     }
   ],
   "Website": "${plugin_website}",
-  "ServerVersion": "${server_version}",
+  "ServerVersion": "*",
   "Dependencies": {},
-  "OptionalDependencies": {},
+  "OptionalDependencies": {
+    "Nitrado:WebServer": "*"
+  },
   "DisabledByDefault": false,
   "IncludesAssetPack": true,
   "Main": "${plugin_main_entrypoint}"

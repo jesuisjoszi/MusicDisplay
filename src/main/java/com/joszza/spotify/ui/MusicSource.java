@@ -8,7 +8,7 @@ public enum MusicSource {
 
     @Nonnull
     public static MusicSource fromString(@Nullable String raw) {
-        // Legacy "WINDOWS" values from older installs map to Spotify (Windows bridge removed).
+        // Legacy "WINDOWS" / "DEMO" values from older installs map to Spotify.
         return SPOTIFY;
     }
 }

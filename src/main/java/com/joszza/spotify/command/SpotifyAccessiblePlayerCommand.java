@@ -8,9 +8,4 @@ abstract class SpotifyAccessiblePlayerCommand extends AbstractPlayerCommand {
     protected SpotifyAccessiblePlayerCommand(@Nonnull String name, @Nonnull String descriptionKey) {
         super(name, descriptionKey);
     }
-
-    @Override
-    protected boolean canGeneratePermission() {
-        return false;
-    }
 }

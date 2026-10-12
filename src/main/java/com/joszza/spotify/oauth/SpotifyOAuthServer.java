@@ -1,27 +1,15 @@
 package com.joszza.spotify.oauth;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.joszza.spotify.SpotifyConstants;
-import com.joszza.spotify.api.SpotifyHttpClient;
-import com.joszza.spotify.command.SpotifyCommand;
-import com.joszza.spotify.data.SpotifyPlayerComponent;
-import com.joszza.spotify.service.SpotifyPollingService;
-import com.hypixel.hytale.component.Ref;
-import com.hypixel.hytale.component.Store;
+import com.joszza.spotify.config.SpotifySetupConfig;
 import com.hypixel.hytale.logger.HytaleLogger;
-import com.hypixel.hytale.server.core.Message;
-import com.hypixel.hytale.server.core.universe.PlayerRef;
-import com.hypixel.hytale.server.core.universe.Universe;
-import com.hypixel.hytale.server.core.universe.world.World;
-import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -34,28 +22,61 @@ import javax.annotation.Nullable;
 public final class SpotifyOAuthServer {
     private static final HytaleLogger LOGGER = HytaleLogger.forEnclosingClass();
 
+    /** Shared HTTP outcome for local HttpServer and optional Nitrado servlets. */
+    public record HttpResult(
+        int status,
+        @Nullable String redirectLocation,
+        @Nullable String contentType,
+        @Nullable String body
+    ) {
+        @Nonnull
+        public static HttpResult redirect(int status, @Nonnull String location) {
+            return new HttpResult(status, location, null, null);
+        }
+
+        @Nonnull
+        public static HttpResult html(int status, @Nonnull String html) {
+            return new HttpResult(status, null, "text/html; charset=utf-8", html);
+        }
+
+        @Nonnull
+        public static HttpResult text(int status, @Nonnull String text) {
+            return new HttpResult(status, null, "text/plain; charset=utf-8", text);
+        }
+    }
+
     private final SpotifyOAuthSessionStore sessionStore = new SpotifyOAuthSessionStore();
     @Nullable
     private HttpServer server;
+    private int boundPort = -1;
 
     public boolean ensureRunning() {
-        if (server != null) {
+        int port = configuredPort();
+        if (server != null && boundPort == port) {
             return true;
         }
+        shutdown();
         try {
-            // Bind all interfaces on the port, same as musicdisplay (InetSocketAddress(PORT)).
-            HttpServer created = HttpServer.create(new InetSocketAddress(SpotifyConstants.SETUP_PORT), 0);
+            // Bind all interfaces on the configured port.
+            HttpServer created = HttpServer.create(new InetSocketAddress(port), 0);
             created.createContext(SpotifyConstants.SETUP_PATH, this::handleSetup);
             created.createContext(SpotifyConstants.SUBMIT_PATH, this::handleSubmit);
             created.createContext(SpotifyConstants.CALLBACK_PATH, this::handleCallback);
             created.start();
             server = created;
-            LOGGER.atInfo().log("Spotify OAuth server on port %s, redirect URI: %s", SpotifyConstants.SETUP_PORT, SpotifyConstants.REDIRECT_URI);
+            boundPort = port;
+            LOGGER.atInfo().log("Spotify OAuth server on port %s, redirect URI: %s", port, SpotifyConstants.REDIRECT_URI);
             return true;
         } catch (IOException e) {
-            LOGGER.atWarning().withCause(e).log("Could not start Spotify OAuth server on port %s", SpotifyConstants.SETUP_PORT);
+            LOGGER.atWarning().withCause(e).log("Could not start Spotify OAuth server on port %s", port);
             return false;
         }
+    }
+
+    /** Stop and start again so a new setupPort from config takes effect. */
+    public boolean restart() {
+        shutdown();
+        return ensureRunning();
     }
 
     public void shutdown() {
@@ -63,6 +84,12 @@ public final class SpotifyOAuthServer {
             server.stop(0);
             server = null;
         }
+        boundPort = -1;
+    }
+
+    private static int configuredPort() {
+        SpotifySetupConfig config = SpotifySetupConfig.get();
+        return config != null ? config.setupPort() : SpotifyConstants.SETUP_PORT;
     }
 
     @Nonnull
@@ -70,28 +97,47 @@ public final class SpotifyOAuthServer {
         return sessionStore.create(playerUuid);
     }
 
+    @Nullable
+    public SpotifyOAuthSession getSessionByPlayer(@Nonnull java.util.UUID playerUuid) {
+        return sessionStore.getByPlayer(playerUuid);
+    }
+
+    public void removeSession(@Nonnull String sessionId) {
+        sessionStore.remove(sessionId);
+    }
+
     private void handleSetup(@Nonnull HttpExchange exchange) throws IOException {
-        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
-            sendText(exchange, 405, "Method not allowed");
-            return;
-        }
-        String query = exchange.getRequestURI().getRawQuery();
-        String sessionId = queryParam(query, "session");
-        String lang = SpotifySetupWebI18n.normalizeLang(queryParam(query, "lang"));
-        if (sessionId == null || sessionStore.get(sessionId) == null) {
-            sendHtml(exchange, 400, errorPage(SpotifySetupWebI18n.get(lang).invalidSession(), lang));
-            return;
-        }
-        sendHtml(exchange, 200, setupPage(sessionId, lang, null));
+        write(exchange, handleSetupRequest(exchange.getRequestMethod(), exchange.getRequestURI().getRawQuery()));
     }
 
     private void handleSubmit(@Nonnull HttpExchange exchange) throws IOException {
-        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-            sendText(exchange, 405, "Method not allowed");
-            return;
+        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        write(exchange, handleSubmitRequest(exchange.getRequestMethod(), body));
+    }
+
+    private void handleCallback(@Nonnull HttpExchange exchange) throws IOException {
+        write(exchange, handleCallbackRequest(exchange.getRequestMethod(), exchange.getRequestURI().getRawQuery()));
+    }
+
+    @Nonnull
+    public HttpResult handleSetupRequest(@Nonnull String method, @Nullable String query) {
+        if (!"GET".equalsIgnoreCase(method)) {
+            return HttpResult.text(405, "Method not allowed");
+        }
+        String sessionId = queryParam(query, "session");
+        String lang = SpotifySetupWebI18n.normalizeLang(queryParam(query, "lang"));
+        if (sessionId == null || sessionStore.get(sessionId) == null) {
+            return HttpResult.html(400, errorPage(SpotifySetupWebI18n.get(lang).invalidSession(), lang));
+        }
+        return HttpResult.html(200, setupPage(sessionId, lang, null));
+    }
+
+    @Nonnull
+    public HttpResult handleSubmitRequest(@Nonnull String method, @Nonnull String body) {
+        if (!"POST".equalsIgnoreCase(method)) {
+            return HttpResult.text(405, "Method not allowed");
         }
 
-        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         Map<String, String> form = parseForm(body);
         String sessionId = form.get("session");
         String clientId = trim(form.get("clientId"));
@@ -100,74 +146,59 @@ public final class SpotifyOAuthServer {
         String lang = SpotifySetupWebI18n.normalizeLang(form.get("lang"));
         SpotifyOAuthSession session = sessionId != null ? sessionStore.get(sessionId) : null;
         if (session == null) {
-            sendHtml(exchange, 400, errorPage(SpotifySetupWebI18n.get(lang).sessionExpired(), lang));
-            return;
+            return HttpResult.html(400, errorPage(SpotifySetupWebI18n.get(lang).sessionExpired(), lang));
         }
         if (clientId == null || clientSecret == null) {
-            sendHtml(exchange, 400, setupPage(sessionId, lang, SpotifySetupWebI18n.get(lang).credentialsRequired()));
-            return;
+            return HttpResult.html(400, setupPage(sessionId, lang, SpotifySetupWebI18n.get(lang).credentialsRequired()));
         }
 
         session.setClientCredentials(clientId, clientSecret);
 
-        String authorizeUrl = buildAuthorizeUrl(clientId, sessionId);
+        String authorizeUrl = SpotifyOAuthService.prepareAuthorizeUrl(session);
         LOGGER.atInfo().log("Spotify authorize redirect_uri=%s client_id=%s", SpotifyConstants.REDIRECT_URI, clientId);
-
-        exchange.getResponseHeaders().set("Location", authorizeUrl);
-        exchange.sendResponseHeaders(303, -1);
-        exchange.close();
+        return HttpResult.redirect(303, authorizeUrl);
     }
 
-    private void handleCallback(@Nonnull HttpExchange exchange) throws IOException {
-        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
-            sendText(exchange, 405, "Method not allowed");
-            return;
+    @Nonnull
+    public HttpResult handleCallbackRequest(@Nonnull String method, @Nullable String query) {
+        if (!"GET".equalsIgnoreCase(method)) {
+            return HttpResult.text(405, "Method not allowed");
         }
 
-        String query = exchange.getRequestURI().getRawQuery();
         String lang = SpotifySetupWebI18n.DEFAULT_LANG;
         String error = queryParam(query, "error");
         if (error != null) {
             String description = queryParam(query, "error_description");
             String reason = description != null ? error + ": " + description : error;
             SpotifySetupWebI18n.LangPack pack = SpotifySetupWebI18n.get(lang);
-            sendHtml(exchange, 400, errorPage(pack.authFailedPrefix() + ": " + htmlEscape(reason), lang));
-            return;
+            return HttpResult.html(400, errorPage(pack.authFailedPrefix() + ": " + htmlEscape(reason), lang));
         }
 
         String code = queryParam(query, "code");
         String sessionId = queryParam(query, "state");
         SpotifyOAuthSession session = sessionId != null ? sessionStore.get(sessionId) : null;
-        if (code == null || session == null || session.getClientId() == null || session.getClientSecret() == null) {
-            sendHtml(exchange, 400, errorPage(SpotifySetupWebI18n.get(lang).invalidCallback(), lang));
-            return;
+        if (code == null
+            || session == null
+            || session.getClientId() == null
+            || session.getClientSecret() == null
+            || session.getCodeVerifier() == null) {
+            return HttpResult.html(400, errorPage(SpotifySetupWebI18n.get(lang).invalidCallback(), lang));
         }
 
-        String tokenBody =
-            "grant_type=authorization_code"
-                + "&code=" + code
-                + "&redirect_uri=" + URLEncoder.encode(SpotifyConstants.REDIRECT_URI, StandardCharsets.UTF_8)
-                + "&client_id=" + URLEncoder.encode(session.getClientId(), StandardCharsets.UTF_8)
-                + "&client_secret=" + URLEncoder.encode(session.getClientSecret(), StandardCharsets.UTF_8);
-
-        String tokenResponse = SpotifyHttpClient.postForm(
-            "https://accounts.spotify.com/api/token",
-            Map.of(),
-            tokenBody
+        JsonObject json = SpotifyOAuthService.exchangeAuthorizationCode(
+            session.getClientId(),
+            session.getClientSecret(),
+            code,
+            session.getCodeVerifier()
         );
-
-        if (tokenResponse == null || tokenResponse.isBlank()) {
-            sendHtml(exchange, 500, errorPage(SpotifySetupWebI18n.get(lang).tokenExchangeFailed(), lang));
-            return;
+        if (json == null) {
+            return HttpResult.html(500, errorPage(SpotifySetupWebI18n.get(lang).tokenExchangeFailed(), lang));
         }
-
-        JsonObject json = JsonParser.parseString(tokenResponse).getAsJsonObject();
         if (!json.has("refresh_token") || !json.has("access_token")) {
             String spotifyError = json.has("error") ? json.get("error").getAsString() : "unknown";
             String spotifyDesc = json.has("error_description") ? json.get("error_description").getAsString() : "";
             SpotifySetupWebI18n.LangPack pack = SpotifySetupWebI18n.get(lang);
-            sendHtml(exchange, 500, errorPage(pack.tokenErrorPrefix() + ": " + spotifyError + " " + spotifyDesc, lang));
-            return;
+            return HttpResult.html(500, errorPage(pack.tokenErrorPrefix() + ": " + spotifyError + " " + spotifyDesc, lang));
         }
 
         String refreshToken = json.get("refresh_token").getAsString();
@@ -176,7 +207,7 @@ public final class SpotifyOAuthServer {
         long expiresIn = json.has("expires_in") ? json.get("expires_in").getAsLong() : 3600L;
         long expiresAt = System.currentTimeMillis() + expiresIn * 1000L;
 
-        applyCredentialsToPlayer(
+        SpotifyOAuthService.applyCredentialsToPlayer(
             session.getPlayerUuid(),
             session.getClientId(),
             session.getClientSecret(),
@@ -186,61 +217,24 @@ public final class SpotifyOAuthServer {
             grantedScopes
         );
         sessionStore.remove(sessionId);
-        sendHtml(exchange, 200, successPage(lang));
+        return HttpResult.html(200, successPage(lang));
     }
 
-    @Nonnull
-    private static String buildAuthorizeUrl(@Nonnull String clientId, @Nonnull String sessionId) {
-        return "https://accounts.spotify.com/authorize"
-            + "?client_id=" + URLEncoder.encode(clientId, StandardCharsets.UTF_8)
-            + "&response_type=code"
-            + "&redirect_uri=" + URLEncoder.encode(SpotifyConstants.REDIRECT_URI, StandardCharsets.UTF_8)
-            + "&scope=" + URLEncoder.encode(SpotifyConstants.SPOTIFY_SCOPES, StandardCharsets.UTF_8)
-            + "&show_dialog=true"
-            + "&state=" + URLEncoder.encode(sessionId, StandardCharsets.UTF_8);
-    }
-
-    private void applyCredentialsToPlayer(
-        @Nonnull java.util.UUID playerUuid,
-        @Nonnull String clientId,
-        @Nonnull String clientSecret,
-        @Nonnull String refreshToken,
-        @Nonnull String accessToken,
-        long accessTokenExpiresAt,
-        @Nullable String grantedScopes
-    ) {
-        PlayerRef playerRef = Universe.get().getPlayer(playerUuid);
-        if (playerRef == null) {
-            LOGGER.atWarning().log("Spotify OAuth completed but player %s is offline", playerUuid);
+    private static void write(@Nonnull HttpExchange exchange, @Nonnull HttpResult result) throws IOException {
+        if (result.redirectLocation() != null) {
+            exchange.getResponseHeaders().set("Location", result.redirectLocation());
+            exchange.sendResponseHeaders(result.status(), -1);
+            exchange.close();
             return;
         }
-        Ref<EntityStore> ref = playerRef.getReference();
-        if (ref == null || !ref.isValid()) {
-            return;
+        byte[] bytes = result.body() != null ? result.body().getBytes(StandardCharsets.UTF_8) : new byte[0];
+        if (result.contentType() != null) {
+            exchange.getResponseHeaders().set("Content-Type", result.contentType());
         }
-        Store<EntityStore> store = ref.getStore();
-        World world = store.getExternalData().getWorld();
-        world.execute(() -> {
-            if (!ref.isValid()) {
-                return;
-            }
-            SpotifyCommand.ensureComponent(store, ref);
-            SpotifyPlayerComponent state = store.getComponent(ref, SpotifyPlayerComponent.getComponentType());
-            if (state == null) {
-                return;
-            }
-            state.setCredentials(clientId, clientSecret, refreshToken);
-            state.setAccessToken(accessToken, accessTokenExpiresAt);
-            state.setGrantedScopes(grantedScopes);
-            state.setHudEnabled(true);
-            SpotifyPollingService.refreshPlayerNow(ref, store);
-            playerRef.sendMessage(Message.translation("spotify.spotify.ui.setup.saved"));
-            if (!state.hasPlaybackScope()) {
-                playerRef.sendMessage(Message.translation("spotify.spotify.command.missingScope"));
-            } else if (!com.joszza.spotify.api.SpotifyProfile.isPremium(state)) {
-                playerRef.sendMessage(Message.translation("spotify.spotify.command.premiumRequired"));
-            }
-        });
+        exchange.sendResponseHeaders(result.status(), bytes.length);
+        try (OutputStream out = exchange.getResponseBody()) {
+            out.write(bytes);
+        }
     }
 
     @Nonnull
@@ -273,7 +267,7 @@ public final class SpotifyOAuthServer {
               <div class="card">
                 <h2>%s</h2>
                 <p>%s</p>
-                <form method="post" action="%s">
+                <form method="post" action="submit">
                   <input type="hidden" name="session" value="%s">
                   <input type="hidden" name="lang" value="%s">
                   <label for="clientId">%s</label>
@@ -299,7 +293,6 @@ public final class SpotifyOAuthServer {
                 t.step1f(),
                 htmlEscape(t.step2Title()),
                 htmlEscape(t.step2a()),
-                SpotifyConstants.SUBMIT_PATH,
                 htmlEscape(sessionId),
                 htmlEscape(lang),
                 htmlEscape(t.clientIdLabel()),
@@ -505,23 +498,5 @@ public final class SpotifyOAuthServer {
     @Nonnull
     private static String htmlEscape(@Nonnull String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
-    }
-
-    private static void sendHtml(@Nonnull HttpExchange exchange, int status, @Nonnull String html) throws IOException {
-        byte[] bytes = html.getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
-        exchange.sendResponseHeaders(status, bytes.length);
-        try (OutputStream out = exchange.getResponseBody()) {
-            out.write(bytes);
-        }
-    }
-
-    private static void sendText(@Nonnull HttpExchange exchange, int status, @Nonnull String text) throws IOException {
-        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
-        exchange.sendResponseHeaders(status, bytes.length);
-        try (OutputStream out = exchange.getResponseBody()) {
-            out.write(bytes);
-        }
     }
 }

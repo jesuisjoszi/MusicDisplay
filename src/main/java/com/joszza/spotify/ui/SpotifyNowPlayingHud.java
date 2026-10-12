@@ -135,6 +135,8 @@ public final class SpotifyNowPlayingHud extends CustomUIHud {
             + "|" + state.getHudOffsetY()
             + "|" + state.isHudProgressVisible()
             + "|" + state.isHudAlbumArtVisible()
+            + "|" + state.getHudTheme().name()
+            + "|" + state.getHudStyle().name()
             + "|" + Objects.toString(state.getHudTrackColor(), "")
             + "|" + Objects.toString(state.getHudArtistColor(), "")
             + "|" + Objects.toString(state.getHudTimeColor(), "");
@@ -149,6 +151,7 @@ public final class SpotifyNowPlayingHud extends CustomUIHud {
             + "|" + Objects.toString(info.getLocalArtPath(), "")
             + "|" + state.isHudProgressVisible()
             + "|" + state.isHudAlbumArtVisible()
+            + "|" + state.getHudStyle().name()
             + "|" + info.getDurationMs();
     }
 
@@ -198,9 +201,22 @@ public final class SpotifyNowPlayingHud extends CustomUIHud {
         boolean showProgress
     ) {
         SpotifyHudScale scale = state.getHudScale();
+        SpotifyHudStyle style = state.getHudStyle();
         boolean albumOn = state.isHudAlbumArtVisible();
-        builder.set("#TrackLine.TextSpans", Message.raw(ellipsis(track, scale.getMaxTrackChars(albumOn))));
-        builder.set("#ArtistLine.TextSpans", Message.raw(ellipsis(artist, scale.getMaxArtistChars(albumOn))));
+        if (style == SpotifyHudStyle.PILL) {
+            String combined = track + " — " + artist;
+            builder.set("#TrackLine.TextSpans", Message.raw(ellipsis(combined, scale.getMaxTrackChars(albumOn) + 8)));
+            builder.set("#ArtistLine.TextSpans", Message.raw(""));
+            builder.set("#ArtistLine.Visible", false);
+        } else if (style == SpotifyHudStyle.COVER) {
+            builder.set("#TrackLine.TextSpans", Message.raw(ellipsis(track, scale.getMaxTrackChars(albumOn))));
+            builder.set("#ArtistLine.TextSpans", Message.raw(""));
+            builder.set("#ArtistLine.Visible", false);
+        } else {
+            builder.set("#TrackLine.TextSpans", Message.raw(ellipsis(track, scale.getMaxTrackChars(albumOn))));
+            builder.set("#ArtistLine.TextSpans", Message.raw(ellipsis(artist, scale.getMaxArtistChars(albumOn))));
+            builder.set("#ArtistLine.Visible", true);
+        }
         applyProgressOnly(builder, info, nowMs, showProgress);
     }
 

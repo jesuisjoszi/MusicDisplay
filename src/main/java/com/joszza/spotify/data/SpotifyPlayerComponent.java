@@ -4,6 +4,8 @@ import com.joszza.spotify.ui.MusicSource;
 import com.joszza.spotify.ui.SpotifyHudLayout;
 import com.joszza.spotify.ui.SpotifyHudPosition;
 import com.joszza.spotify.ui.SpotifyHudScale;
+import com.joszza.spotify.ui.SpotifyHudStyle;
+import com.joszza.spotify.ui.SpotifyHudTheme;
 import com.hypixel.hytale.codec.Codec;
 import com.hypixel.hytale.codec.KeyedCodec;
 import com.hypixel.hytale.codec.builder.BuilderCodec;
@@ -46,6 +48,10 @@ public final class SpotifyPlayerComponent implements Component<EntityStore> {
         .append(new KeyedCodec<>("HudOffsetY", Codec.INTEGER), (c, v) -> c.hudOffsetY = v != null ? v : SpotifyHudLayout.DEFAULT_OFFSET, c -> c.hudOffsetY)
         .add()
         .append(new KeyedCodec<>("HudScale", Codec.STRING), (c, v) -> c.hudScale = SpotifyHudScale.fromString(v), c -> c.hudScale.name())
+        .add()
+        .append(new KeyedCodec<>("HudTheme", Codec.STRING), (c, v) -> c.hudTheme = SpotifyHudTheme.fromString(v), c -> c.hudTheme.name())
+        .add()
+        .append(new KeyedCodec<>("HudStyle", Codec.STRING), (c, v) -> c.hudStyle = SpotifyHudStyle.fromString(v), c -> c.hudStyle.name())
         .add()
         .append(new KeyedCodec<>("HudProgressVisible", Codec.BOOLEAN), (c, v) -> c.hudProgressVisible = v == null || v, c -> c.hudProgressVisible)
         .add()
@@ -98,6 +104,10 @@ public final class SpotifyPlayerComponent implements Component<EntityStore> {
     private int hudOffsetY = SpotifyHudLayout.DEFAULT_OFFSET;
     @Nonnull
     private SpotifyHudScale hudScale = SpotifyHudScale.MEDIUM;
+    @Nonnull
+    private SpotifyHudTheme hudTheme = SpotifyHudTheme.SPOTIFY;
+    @Nonnull
+    private SpotifyHudStyle hudStyle = SpotifyHudStyle.CARD;
     private boolean hudProgressVisible = true;
     private boolean hudAlbumArtVisible = true;
     private boolean trackChangeNotify = true;
@@ -118,6 +128,10 @@ public final class SpotifyPlayerComponent implements Component<EntityStore> {
     private String lastStatus;
     @Nullable
     private String grantedScopes;
+    /** Runtime cache for /v1/me product (not persisted). */
+    @Nullable
+    private transient String cachedSpotifyProduct;
+    private transient long cachedSpotifyProductAt;
 
     public static void register(@Nonnull ComponentRegistryProxy<EntityStore> registry) {
         componentType = registry.registerComponent(SpotifyPlayerComponent.class, "SpotifyPlayer", CODEC);
@@ -182,6 +196,16 @@ public final class SpotifyPlayerComponent implements Component<EntityStore> {
     @Nonnull
     public SpotifyHudScale getHudScale() {
         return hudScale;
+    }
+
+    @Nonnull
+    public SpotifyHudTheme getHudTheme() {
+        return hudTheme;
+    }
+
+    @Nonnull
+    public SpotifyHudStyle getHudStyle() {
+        return hudStyle;
     }
 
     public boolean isHudProgressVisible() {
@@ -260,6 +284,20 @@ public final class SpotifyPlayerComponent implements Component<EntityStore> {
         this.grantedScopes = blankToNull(grantedScopes);
     }
 
+    @Nullable
+    public String getCachedSpotifyProduct() {
+        return cachedSpotifyProduct;
+    }
+
+    public long getCachedSpotifyProductAt() {
+        return cachedSpotifyProductAt;
+    }
+
+    public void setCachedSpotifyProduct(@Nullable String product) {
+        this.cachedSpotifyProduct = blankToNull(product);
+        this.cachedSpotifyProductAt = this.cachedSpotifyProduct != null ? System.currentTimeMillis() : 0L;
+    }
+
     public boolean hasCredentials() {
         return clientId != null && clientSecret != null && refreshToken != null;
     }
@@ -271,7 +309,14 @@ public final class SpotifyPlayerComponent implements Component<EntityStore> {
         this.accessToken = null;
         this.accessTokenExpiresAt = 0L;
         this.grantedScopes = null;
+        this.cachedSpotifyProduct = null;
+        this.cachedSpotifyProductAt = 0L;
         this.hudEnabled = true;
+    }
+
+    /** Spotify sometimes rotates refresh tokens on refresh — update without wiping the session. */
+    public void updateRefreshToken(@Nonnull String refreshToken) {
+        this.refreshToken = refreshToken;
     }
 
     public void setAccessToken(@Nonnull String accessToken, long expiresAtEpochMs) {
@@ -299,6 +344,14 @@ public final class SpotifyPlayerComponent implements Component<EntityStore> {
 
     public void setHudScale(@Nonnull SpotifyHudScale hudScale) {
         this.hudScale = hudScale;
+    }
+
+    public void setHudTheme(@Nonnull SpotifyHudTheme hudTheme) {
+        this.hudTheme = hudTheme;
+    }
+
+    public void setHudStyle(@Nonnull SpotifyHudStyle hudStyle) {
+        this.hudStyle = hudStyle;
     }
 
     public void setHudProgressVisible(boolean hudProgressVisible) {
@@ -339,6 +392,8 @@ public final class SpotifyPlayerComponent implements Component<EntityStore> {
         copy.hudOffsetX = hudOffsetX;
         copy.hudOffsetY = hudOffsetY;
         copy.hudScale = hudScale;
+        copy.hudTheme = hudTheme;
+        copy.hudStyle = hudStyle;
         copy.hudProgressVisible = hudProgressVisible;
         copy.hudAlbumArtVisible = hudAlbumArtVisible;
         copy.trackChangeNotify = trackChangeNotify;

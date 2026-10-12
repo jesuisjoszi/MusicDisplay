@@ -17,30 +17,47 @@ public final class SpotifyHttpClient {
     private static final HytaleLogger LOGGER = HytaleLogger.forEnclosingClass();
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 15_000;
+    private static final String USER_AGENT = "MusicDisplay/0.1.8 (Hytale; +https://github.com/jesuisjoszi/MusicDisplay)";
 
     private SpotifyHttpClient() {}
 
-    @Nullable
-    public static String getString(@Nonnull String url, @Nonnull Map<String, String> headers) {
+    /** HTTP status + body (success or error JSON). */
+    public record HttpResult(int code, @Nonnull String body) {
+        public boolean ok() {
+            return code >= 200 && code < 300;
+        }
+    }
+
+    @Nonnull
+    public static HttpResult get(@Nonnull String url, @Nonnull Map<String, String> headers) {
         try {
             HttpURLConnection http = open(url, "GET", headers);
             int code = http.getResponseCode();
             InputStream in = code >= 200 && code < 300 ? http.getInputStream() : http.getErrorStream();
-            if (in == null) {
-                http.disconnect();
-                return null;
-            }
-            String body = new String(readAll(in), StandardCharsets.UTF_8);
+            String body = in != null ? new String(readAll(in), StandardCharsets.UTF_8) : "";
             http.disconnect();
             if (code < 200 || code >= 300) {
-                LOGGER.atFine().log("Spotify GET %s failed: HTTP %s", url, code);
-                return null;
+                LOGGER.atFine().log("Spotify GET %s failed: HTTP %s %s", url, code, abbreviate(body));
             }
-            return body;
+            return new HttpResult(code, body);
         } catch (Exception e) {
             LOGGER.atWarning().withCause(e).log("Spotify GET %s failed", url);
-            return null;
+            return new HttpResult(-1, "");
         }
+    }
+
+    @Nullable
+    public static String getString(@Nonnull String url, @Nonnull Map<String, String> headers) {
+        HttpResult result = get(url, headers);
+        return result.ok() ? (result.body().isBlank() ? null : result.body()) : null;
+    }
+
+    @Nonnull
+    private static String abbreviate(@Nonnull String body) {
+        if (body.length() <= 180) {
+            return body;
+        }
+        return body.substring(0, 180) + "…";
     }
 
     public static int postEmpty(@Nonnull String url, @Nonnull Map<String, String> headers) {
@@ -148,6 +165,19 @@ public final class SpotifyHttpClient {
         @Nonnull Map<String, String> headers,
         @Nonnull String formBody
     ) {
+        return postForm(url, headers, formBody, false);
+    }
+
+    /**
+     * @param returnErrorBody when true, HTTP error responses still return the body (for Spotify error JSON).
+     */
+    @Nullable
+    public static String postForm(
+        @Nonnull String url,
+        @Nonnull Map<String, String> headers,
+        @Nonnull String formBody,
+        boolean returnErrorBody
+    ) {
         try {
             HttpURLConnection http = open(url, "POST", headers);
             http.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8");
@@ -162,7 +192,7 @@ public final class SpotifyHttpClient {
             http.disconnect();
             if (code < 200 || code >= 300) {
                 LOGGER.atWarning().log("Spotify POST %s failed: HTTP %s %s", url, code, response);
-                return null;
+                return returnErrorBody && !response.isBlank() ? response : null;
             }
             return response;
         } catch (Exception e) {
@@ -188,6 +218,8 @@ public final class SpotifyHttpClient {
         if ("POST".equals(method) || "PUT".equals(method)) {
             http.setDoOutput(true);
         }
+        http.setRequestProperty("User-Agent", USER_AGENT);
+        http.setRequestProperty("Accept", "application/json");
         for (Map.Entry<String, String> entry : headers.entrySet()) {
             http.setRequestProperty(entry.getKey(), entry.getValue());
         }

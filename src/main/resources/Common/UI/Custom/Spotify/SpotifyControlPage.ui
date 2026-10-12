@@ -4,7 +4,7 @@ $C.@PageOverlay {
   LayoutMode: Middle;
 
   $C.@DecoratedContainer {
-    Anchor: (Width: 460);
+    Anchor: (Width: 500);
 
     #Title {
       Label #PanelTitle {
@@ -138,7 +138,7 @@ $C.@PageOverlay {
 
       Group #SizeButtons {
         LayoutMode: Left;
-        Anchor: (Bottom: 12);
+        Anchor: (Bottom: 10);
 
         $C.@SecondaryTextButton #SizeSmall {
           FlexWeight: 1;
@@ -153,6 +153,76 @@ $C.@PageOverlay {
         }
 
         $C.@SecondaryTextButton #SizeLarge {
+          FlexWeight: 1;
+          Anchor: (Height: 30);
+          Text: "";
+        }
+      }
+
+      Label #ThemeLabel {
+        Anchor: (Bottom: 6);
+        Style: (...$C.@DefaultLabelStyle, FontSize: 12, TextColor: #8b95a1);
+        Text: "";
+      }
+
+      Group #ThemeButtons {
+        LayoutMode: Left;
+        Anchor: (Bottom: 10);
+
+        $C.@SecondaryTextButton #ThemeSpotify {
+          FlexWeight: 1;
+          Anchor: (Right: 4, Height: 30);
+          Text: "";
+        }
+
+        $C.@SecondaryTextButton #ThemeMidnight {
+          FlexWeight: 1;
+          Anchor: (Right: 4, Height: 30);
+          Text: "";
+        }
+
+        $C.@SecondaryTextButton #ThemeNeon {
+          FlexWeight: 1;
+          Anchor: (Right: 4, Height: 30);
+          Text: "";
+        }
+
+        $C.@SecondaryTextButton #ThemeEmber {
+          FlexWeight: 1;
+          Anchor: (Right: 4, Height: 30);
+          Text: "";
+        }
+
+        $C.@SecondaryTextButton #ThemeFrost {
+          FlexWeight: 1;
+          Anchor: (Height: 30);
+          Text: "";
+        }
+      }
+
+      Label #StyleLabel {
+        Anchor: (Bottom: 6);
+        Style: (...$C.@DefaultLabelStyle, FontSize: 12, TextColor: #8b95a1);
+        Text: "";
+      }
+
+      Group #StyleButtons {
+        LayoutMode: Left;
+        Anchor: (Bottom: 12);
+
+        $C.@SecondaryTextButton #StyleCard {
+          FlexWeight: 1;
+          Anchor: (Right: 4, Height: 30);
+          Text: "";
+        }
+
+        $C.@SecondaryTextButton #StylePill {
+          FlexWeight: 1;
+          Anchor: (Right: 4, Height: 30);
+          Text: "";
+        }
+
+        $C.@SecondaryTextButton #StyleCover {
           FlexWeight: 1;
           Anchor: (Height: 30);
           Text: "";

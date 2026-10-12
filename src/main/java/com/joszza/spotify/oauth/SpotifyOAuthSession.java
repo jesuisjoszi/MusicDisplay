@@ -15,6 +15,8 @@ public final class SpotifyOAuthSession {
     private String clientId;
     @Nullable
     private String clientSecret;
+    @Nullable
+    private String codeVerifier;
 
     public SpotifyOAuthSession(@Nonnull String sessionId, @Nonnull UUID playerUuid) {
         this.sessionId = sessionId;
@@ -46,9 +48,18 @@ public final class SpotifyOAuthSession {
         return clientSecret;
     }
 
+    @Nullable
+    public String getCodeVerifier() {
+        return codeVerifier;
+    }
+
     public void setClientCredentials(@Nonnull String clientId, @Nonnull String clientSecret) {
         this.clientId = clientId;
         this.clientSecret = clientSecret;
+    }
+
+    public void setCodeVerifier(@Nonnull String codeVerifier) {
+        this.codeVerifier = codeVerifier;
     }
 
     public boolean isExpired(long nowMs) {

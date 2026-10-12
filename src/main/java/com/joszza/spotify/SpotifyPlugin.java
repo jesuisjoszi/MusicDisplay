@@ -1,6 +1,7 @@
 package com.joszza.spotify;
 
 import com.joszza.spotify.command.SpotifyCommand;
+import com.joszza.spotify.config.SpotifySetupConfig;
 import com.joszza.spotify.data.SpotifyPlayerComponent;
 import com.joszza.spotify.oauth.SpotifyOAuthService;
 import com.joszza.spotify.service.SpotifyAlbumArtService;
@@ -20,6 +21,8 @@ import com.hypixel.hytale.server.core.asset.common.CommonAssetModule;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerReadyEvent;
+import com.hypixel.hytale.server.core.permissions.PermissionsModule;
+import com.hypixel.hytale.server.core.permissions.provider.HytalePermissionsProvider;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
@@ -33,6 +36,9 @@ public final class SpotifyPlugin extends JavaPlugin {
     @Nullable
     private static volatile SpotifyPlugin instance;
 
+    @Nullable
+    private SpotifySetupConfig setupConfig;
+
     public SpotifyPlugin(@Nonnull JavaPluginInit init) {
         super(init);
     }
@@ -42,11 +48,31 @@ public final class SpotifyPlugin extends JavaPlugin {
         return instance;
     }
 
+    @Nullable
+    public SpotifySetupConfig setupConfig() {
+        return setupConfig;
+    }
+
     @Override
     protected void setup() {
         instance = this;
+        final String modVersion = getManifest().getVersion().toString();
+        new HStats("8c974af6-afb8-4153-810a-683b0cf0e004", modVersion);
+        LOGGER.atInfo().log("MusicDisplay HStats metrics enabled (v%s)", modVersion);
+
+        setupConfig = new SpotifySetupConfig(getDataDirectory());
+        setupConfig.load();
+        SpotifySetupConfig.setInstance(setupConfig);
+        PermissionsModule.registerPermission(
+            SpotifyConstants.PERMISSION_ADMIN,
+            HytalePermissionsProvider.GROUP_ADMIN
+        );
         SpotifyPlayerComponent.register(this.getEntityStoreRegistry());
-        LOGGER.atInfo().log("MusicDisplay setup complete");
+        LOGGER.atInfo().log(
+            "MusicDisplay setup complete — setup URL host=%s port=%s",
+            setupConfig.advertisedHost(),
+            setupConfig.setupPort()
+        );
     }
 
     @Override
@@ -80,20 +106,42 @@ public final class SpotifyPlugin extends JavaPlugin {
             if (ref == null || !ref.isValid()) {
                 return;
             }
+            // PlayerDisconnect often fires off the world thread — never touch Store here.
             Store<EntityStore> store = ref.getStore();
-            Player player = store.getComponent(ref, Player.getComponentType());
-            if (player != null) {
-                SpotifyHudSupport.removeHud(player, playerRef);
+            var world = store.getExternalData().getWorld();
+            if (world == null) {
+                return;
             }
+            world.execute(() -> {
+                if (!ref.isValid()) {
+                    return;
+                }
+                Player player = store.getComponent(ref, Player.getComponentType());
+                if (player != null) {
+                    SpotifyHudSupport.removeHud(player, playerRef);
+                }
+            });
         });
 
         SpotifyPollingService.start();
+        try {
+            SpotifyOAuthService.tryHookNitrado(this);
+        } catch (NoClassDefFoundError e) {
+            LOGGER.atInfo().log("Nitrado:WebServer soft-dep skipped");
+        }
         LOGGER.atInfo().log("MusicDisplay started — use /musicdisplay or /msd");
     }
 
     @Override
     protected void shutdown() {
+        try {
+            SpotifyOAuthService.unhookNitrado(this);
+        } catch (NoClassDefFoundError ignored) {
+            // soft-dep absent
+        }
         SpotifyOAuthService.shutdown();
+        SpotifySetupConfig.setInstance(null);
+        instance = null;
     }
 
     private void ensureAssetPackLoaded() {

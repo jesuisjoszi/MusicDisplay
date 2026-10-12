@@ -1,7 +1,9 @@
 package com.joszza.spotify.command;
 
 import com.joszza.spotify.SpotifyConstants;
+import com.joszza.spotify.config.SpotifySetupConfig;
 import com.joszza.spotify.data.SpotifyPlayerComponent;
+import com.joszza.spotify.oauth.SpotifyOAuthService;
 import com.joszza.spotify.service.SpotifyPlaybackSupport;
 import com.joszza.spotify.service.SpotifyPollingService;
 import com.joszza.spotify.ui.SpotifyControlPage;
@@ -11,6 +13,10 @@ import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.command.system.CommandContext;
+import com.hypixel.hytale.server.core.command.system.arguments.system.RequiredArg;
+import com.hypixel.hytale.server.core.command.system.arguments.types.ArgTypes;
+import com.hypixel.hytale.server.core.command.system.basecommands.AbstractPlayerCommand;
+import com.hypixel.hytale.server.core.entity.UUIDComponent;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -27,6 +33,8 @@ public final class SpotifyCommand extends SpotifyAccessiblePlayerCommand {
         this.addAliases(SpotifyConstants.COMMAND_ALIAS_SHORT);
 
         this.addSubCommand(new ControlsSubCommand());
+        this.addSubCommand(new AuthSubCommand());
+        this.addSubCommand(new AdminSubCommand());
         this.addSubCommand(new PlaybackSubCommand("next", SpotifyPlaybackSupport.Action.NEXT));
         this.addSubCommand(new PlaybackSubCommand("skip", SpotifyPlaybackSupport.Action.NEXT));
         this.addSubCommand(new PlaybackSubCommand("prev", SpotifyPlaybackSupport.Action.PREVIOUS));
@@ -61,7 +69,7 @@ public final class SpotifyCommand extends SpotifyAccessiblePlayerCommand {
         @Nonnull Player player
     ) {
         if (player.getPageManager().getCustomPage() != null) {
-            return;
+            player.getPageManager().setPage(ref, store, com.hypixel.hytale.protocol.packets.interface_.Page.None);
         }
         player.getPageManager().openCustomPage(ref, store, new SpotifyControlPage(playerRef));
     }
@@ -97,6 +105,32 @@ public final class SpotifyCommand extends SpotifyAccessiblePlayerCommand {
     public static void ensureComponent(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> ref) {
         if (store.getComponent(ref, SpotifyPlayerComponent.getComponentType()) == null) {
             store.addComponent(ref, SpotifyPlayerComponent.getComponentType(), new SpotifyPlayerComponent());
+        }
+    }
+
+    private static final class AuthSubCommand extends SpotifyAccessiblePlayerCommand {
+        private final RequiredArg<String> codeArg =
+            this.withRequiredArg("code", "spotify.spotify.command.auth.code.desc", ArgTypes.STRING);
+
+        AuthSubCommand() {
+            super("auth", "spotify.spotify.command.auth.desc");
+        }
+
+        @Override
+        protected void execute(
+            @Nonnull CommandContext context,
+            @Nonnull Store<EntityStore> store,
+            @Nonnull Ref<EntityStore> ref,
+            @Nonnull PlayerRef playerRef,
+            @Nonnull World world
+        ) {
+            UUIDComponent uuidComponent = store.getComponent(ref, UUIDComponent.getComponentType());
+            if (uuidComponent == null) {
+                return;
+            }
+            ensureComponent(store, ref);
+            String code = context.get(codeArg);
+            SpotifyOAuthService.completeWithCode(playerRef, uuidComponent, code != null ? code : "");
         }
     }
 
@@ -203,6 +237,159 @@ public final class SpotifyCommand extends SpotifyAccessiblePlayerCommand {
             }
             SpotifyHudSupport.removeHud(player, playerRef);
             playerRef.sendMessage(Message.translation("spotify.spotify.command.disabled"));
+        }
+    }
+
+    private static final class AdminSubCommand extends AbstractPlayerCommand {
+        AdminSubCommand() {
+            super("admin", "spotify.spotify.command.admin.desc");
+            this.setPermissionGroups("hytale:Admin");
+            this.requirePermission(SpotifyConstants.PERMISSION_ADMIN);
+            this.addSubCommand(new AdminHostSubCommand());
+            this.addSubCommand(new AdminPortSubCommand());
+            this.addSubCommand(new AdminResetSubCommand());
+        }
+
+        @Override
+        protected void execute(
+            @Nonnull CommandContext context,
+            @Nonnull Store<EntityStore> store,
+            @Nonnull Ref<EntityStore> ref,
+            @Nonnull PlayerRef playerRef,
+            @Nonnull World world
+        ) {
+            sendAdminStatus(playerRef);
+        }
+    }
+
+    private static final class AdminHostSubCommand extends AbstractPlayerCommand {
+        private final RequiredArg<String> hostArg =
+            this.withRequiredArg("host", "spotify.spotify.command.admin.host.arg", ArgTypes.STRING);
+
+        AdminHostSubCommand() {
+            super("host", "spotify.spotify.command.admin.host.desc");
+            this.setPermissionGroups("hytale:Admin");
+            this.requirePermission(SpotifyConstants.PERMISSION_ADMIN);
+        }
+
+        @Override
+        protected void execute(
+            @Nonnull CommandContext context,
+            @Nonnull Store<EntityStore> store,
+            @Nonnull Ref<EntityStore> ref,
+            @Nonnull PlayerRef playerRef,
+            @Nonnull World world
+        ) {
+            SpotifySetupConfig config = SpotifySetupConfig.get();
+            if (config == null) {
+                return;
+            }
+            String host = context.get(hostArg);
+            if (host == null || host.isBlank()) {
+                playerRef.sendMessage(Message.translation("spotify.spotify.command.admin.hostInvalid"));
+                return;
+            }
+            config.setSetupHost(host);
+            config.save();
+            playerRef.sendMessage(
+                Message.translation("spotify.spotify.command.admin.hostSet")
+                    .param("host", config.advertisedHost())
+            );
+            sendAdminStatus(playerRef);
+        }
+    }
+
+    private static final class AdminPortSubCommand extends AbstractPlayerCommand {
+        private final RequiredArg<Integer> portArg =
+            this.withRequiredArg("port", "spotify.spotify.command.admin.port.arg", ArgTypes.INTEGER);
+
+        AdminPortSubCommand() {
+            super("port", "spotify.spotify.command.admin.port.desc");
+            this.setPermissionGroups("hytale:Admin");
+            this.requirePermission(SpotifyConstants.PERMISSION_ADMIN);
+        }
+
+        @Override
+        protected void execute(
+            @Nonnull CommandContext context,
+            @Nonnull Store<EntityStore> store,
+            @Nonnull Ref<EntityStore> ref,
+            @Nonnull PlayerRef playerRef,
+            @Nonnull World world
+        ) {
+            SpotifySetupConfig config = SpotifySetupConfig.get();
+            if (config == null) {
+                return;
+            }
+            Integer port = context.get(portArg);
+            if (port == null || !config.setSetupPort(port)) {
+                playerRef.sendMessage(Message.translation("spotify.spotify.command.admin.portInvalid"));
+                return;
+            }
+            config.save();
+            boolean ok = SpotifyOAuthService.restartServer();
+            if (ok) {
+                playerRef.sendMessage(
+                    Message.translation("spotify.spotify.command.admin.portSet")
+                        .param("port", String.valueOf(config.setupPort()))
+                );
+            } else {
+                playerRef.sendMessage(
+                    Message.translation("spotify.spotify.oauth.serverFailed")
+                        .param("port", String.valueOf(config.setupPort()))
+                );
+            }
+            sendAdminStatus(playerRef);
+        }
+    }
+
+    private static final class AdminResetSubCommand extends AbstractPlayerCommand {
+        AdminResetSubCommand() {
+            super("reset", "spotify.spotify.command.admin.reset.desc");
+            this.setPermissionGroups("hytale:Admin");
+            this.requirePermission(SpotifyConstants.PERMISSION_ADMIN);
+        }
+
+        @Override
+        protected void execute(
+            @Nonnull CommandContext context,
+            @Nonnull Store<EntityStore> store,
+            @Nonnull Ref<EntityStore> ref,
+            @Nonnull PlayerRef playerRef,
+            @Nonnull World world
+        ) {
+            SpotifySetupConfig config = SpotifySetupConfig.get();
+            if (config == null) {
+                return;
+            }
+            config.reset();
+            config.save();
+            boolean ok = SpotifyOAuthService.restartServer();
+            playerRef.sendMessage(Message.translation("spotify.spotify.command.admin.resetDone"));
+            if (!ok) {
+                playerRef.sendMessage(
+                    Message.translation("spotify.spotify.oauth.serverFailed")
+                        .param("port", String.valueOf(config.setupPort()))
+                );
+            }
+            sendAdminStatus(playerRef);
+        }
+    }
+
+    private static void sendAdminStatus(@Nonnull PlayerRef playerRef) {
+        SpotifySetupConfig config = SpotifySetupConfig.get();
+        if (config == null) {
+            return;
+        }
+        playerRef.sendMessage(
+            Message.translation("spotify.spotify.command.admin.status")
+                .param("host", config.advertisedHost())
+                .param("port", String.valueOf(config.setupPort()))
+                .param("url", config.exampleSetupUrl())
+                .param("redirect", SpotifyConstants.REDIRECT_URI)
+        );
+        if (config.isRemoteSetupHost()) {
+            playerRef.sendMessage(Message.translation("spotify.spotify.command.admin.remoteNote"));
         }
     }
 }

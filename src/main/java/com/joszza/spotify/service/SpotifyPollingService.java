@@ -124,9 +124,18 @@ public final class SpotifyPollingService {
             String previousTrack = state.getLastTrack();
             String previousArtist = state.getLastArtist();
             info = SpotifyNowPlayingInfo.fetch(state);
-            LAST_INFO.put(playerRef.getUuid(), info);
-            state.setNowPlaying(info.getTrackName(), info.getArtistName(), info.getStatus().name());
-            maybeNotifyTrackChange(playerRef, state, previousTrack, previousArtist, info);
+            if (info.isThrottled()) {
+                SpotifyNowPlayingInfo previous = LAST_INFO.get(playerRef.getUuid());
+                if (previous != null) {
+                    info = previous;
+                } else {
+                    info = SpotifyNowPlayingInfo.idle();
+                }
+            } else {
+                LAST_INFO.put(playerRef.getUuid(), info);
+                state.setNowPlaying(info.getTrackName(), info.getArtistName(), info.getStatus().name());
+                maybeNotifyTrackChange(playerRef, state, previousTrack, previousArtist, info);
+            }
         } else {
             info = LAST_INFO.get(playerRef.getUuid());
             if (info == null) {

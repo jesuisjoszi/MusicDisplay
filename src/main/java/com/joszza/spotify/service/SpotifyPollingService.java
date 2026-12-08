@@ -1,5 +1,6 @@
 package com.joszza.spotify.service;
 
+import com.joszza.spotify.SpotifyPlugin;
 import com.joszza.spotify.api.SpotifyNowPlayingInfo;
 import com.joszza.spotify.data.SpotifyPlayerComponent;
 import com.joszza.spotify.ui.SpotifyHudSupport;
@@ -10,7 +11,6 @@ import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.logger.HytaleLogger;
 import com.hypixel.hytale.protocol.packets.interface_.NotificationStyle;
-import com.hypixel.hytale.server.core.HytaleServer;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
@@ -40,13 +40,13 @@ public final class SpotifyPollingService {
             return;
         }
         started = true;
-        HytaleServer.SCHEDULED_EXECUTOR.scheduleAtFixedRate(
+        SpotifyPlugin.get().getTaskRegistry().scheduleAtFixedRate(
             SpotifyPollingService::pollAllPlayers,
             API_POLL_INTERVAL_SECONDS,
             API_POLL_INTERVAL_SECONDS,
             TimeUnit.SECONDS
         );
-        HytaleServer.SCHEDULED_EXECUTOR.scheduleAtFixedRate(
+        SpotifyPlugin.get().getTaskRegistry().scheduleAtFixedRate(
             SpotifyPollingService::refreshProgressTicks,
             PROGRESS_TICK_SECONDS,
             PROGRESS_TICK_SECONDS,

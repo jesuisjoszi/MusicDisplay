@@ -2,12 +2,12 @@ package com.joszza.spotify.service;
 
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.logger.HytaleLogger;
-import com.hypixel.hytale.server.core.HytaleServer;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.joszza.spotify.SpotifyConstants;
+import com.joszza.spotify.SpotifyPlugin;
 import com.joszza.spotify.api.SpotifyHttpClient;
 import com.joszza.spotify.assets.DynamicCoverSender;
 import java.awt.image.BufferedImage;
@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.imageio.ImageIO;
@@ -120,7 +121,7 @@ public final class SpotifyAlbumArtService {
             return;
         }
         PENDING_KEY_BY_PLAYER.put(uuid, imageUrl);
-        HytaleServer.SCHEDULED_EXECUTOR.execute(() -> {
+        SpotifyPlugin.get().getTaskRegistry().schedule(() -> {
             try {
                 byte[] raw = SpotifyHttpClient.getBytes(imageUrl, Map.of());
                 if (raw == null || raw.length == 0) {
@@ -136,7 +137,7 @@ public final class SpotifyAlbumArtService {
             } finally {
                 IN_FLIGHT.remove(flightKey);
             }
-        });
+        }, 0, TimeUnit.MILLISECONDS);
     }
 
     private static void requestLocal(@Nonnull UUID uuid, @Nonnull Path file, @Nonnull String key) {
@@ -145,7 +146,7 @@ public final class SpotifyAlbumArtService {
             return;
         }
         PENDING_KEY_BY_PLAYER.put(uuid, key);
-        HytaleServer.SCHEDULED_EXECUTOR.execute(() -> {
+        SpotifyPlugin.get().getTaskRegistry().schedule(() -> {
             try {
                 byte[] raw = Files.readAllBytes(file);
                 byte[] png = toPng(raw);
@@ -158,7 +159,7 @@ public final class SpotifyAlbumArtService {
             } finally {
                 IN_FLIGHT.remove(flightKey);
             }
-        });
+        }, 0, TimeUnit.MILLISECONDS);
     }
 
     private static void queueOrDeliver(@Nonnull UUID playerUuid, @Nonnull String key, @Nonnull byte[] png) {

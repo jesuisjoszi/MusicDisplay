@@ -18,4 +18,12 @@ public final class BlobCommonAsset extends CommonAsset {
     protected CompletableFuture<byte[]> getBlob0() {
         return CompletableFuture.completedFuture(data);
     }
+
+    /** Pre-release: CommonAsset also reads a prefix of the blob (here it is always in memory). */
+    @Nonnull
+    @Override
+    protected java.lang.foreign.MemorySegment readBlobPrefix(final int length) {
+        final java.lang.foreign.MemorySegment segment = java.lang.foreign.MemorySegment.ofArray(data);
+        return segment.byteSize() > length ? segment.asSlice(0, length) : segment;
+    }
 }

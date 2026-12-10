@@ -26,7 +26,7 @@ dependencies {
     implementation(gson)
     modEmbed(gson)
     compileOnly("org.jetbrains:annotations:26.0.2-1")
-    compileOnly(files("${System.getenv("APPDATA")}/Hytale/install/pre-release/package/game/latest/Server/HytaleServer.jar"))
+    compileOnly(files("${System.getenv("APPDATA")}/Hytale/install/release/package/game/latest/Server/HytaleServer.jar"))
     compileOnly("org.jspecify:jspecify:1.0.0")
     // Optional soft-dep: present on Nitrado hosts / when WebServer plugin is installed.
     compileOnly("net.nitrado.hytale.plugins:nitrado-webserver:1.1.4")
